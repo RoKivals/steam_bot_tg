@@ -1,5 +1,4 @@
 use std::fmt;
-use url::Url;
 
 /// Длина строки SteamID64 (всегда ровно 17 десятичных цифр).
 pub const STEAM_ID_64_LEN: usize = 17;
@@ -69,6 +68,7 @@ pub enum ParseError {
 /// - Числовые ID: `"730"`, `"  1086940 "`
 /// - Ссылки на магазин: `"https://store.steampowered.com/app/730/CounterStrike_2/"`
 /// - Ссылки без схемы: `"store.steampowered.com/app/730?snr=1_4_4_"`
+/// - Протоколы клиента Steam: `"steam://store/730"`, `"steam://run/730"`
 pub fn parse_app_id(input: &str) -> Result<AppId, ParseError> {
     let trimmed = input.trim();
     if trimmed.is_empty() {
@@ -84,33 +84,25 @@ pub fn parse_app_id(input: &str) -> Result<AppId, ParseError> {
         }
     }
 
-    // 2. Попытка распарсить как URL магазина Steam
-    let url_str = if !trimmed.starts_with("http://") && !trimmed.starts_with("https://") {
-        format!("https://{}", trimmed)
-    } else {
-        trimmed.to_string()
-    };
-
-    let parsed_url = Url::parse(&url_str).map_err(|_| ParseError::InvalidApp(input.to_string()))?;
-
-    let host = parsed_url.host_str().unwrap_or_default();
-    if !host.ends_with("steampowered.com") {
+    // 2. Если в строке есть домен (точка), проверяем, что это именно steampowered.com
+    if trimmed.contains('.') && !trimmed.contains("steampowered.com") {
         return Err(ParseError::InvalidApp(input.to_string()));
     }
 
-    // Ищем сегмент "app" и следующий за ним ID
-    let segments: Vec<&str> = parsed_url
-        .path_segments()
-        .map(|s| s.filter(|seg| !seg.is_empty()).collect())
-        .unwrap_or_default();
+    // 3. Отрезаем query-хвосты (?, #) и разбиваем по слэшам
+    let clean = trimmed.split(['?', '#']).next().unwrap_or(trimmed);
+    let segments: Vec<&str> = clean.split('/').filter(|s| !s.is_empty()).collect();
 
     for window in segments.windows(2) {
-        if window[0] == "app" {
-            if let Ok(id) = window[1].parse::<u32>() {
-                if id > 0 {
-                    return Ok(AppId(id));
+        match window[0] {
+            "app" | "store" | "run" => {
+                if let Ok(id) = window[1].parse::<u32>() {
+                    if id > 0 {
+                        return Ok(AppId(id));
+                    }
                 }
             }
+            _ => {}
         }
     }
 
@@ -123,6 +115,7 @@ pub fn parse_app_id(input: &str) -> Result<AppId, ParseError> {
 /// - Чистый 17-значный SteamID64: `"76561198012345678"`
 /// - Ссылку вида /profiles/: `"https://steamcommunity.com/profiles/76561198012345678/"`
 /// - Ссылку вида /id/: `"https://steamcommunity.com/id/gaben/"`
+/// - Протокол клиента Steam: `"steam://url/SteamIDPage/76561198012345678"`
 ///
 /// Отклоняет произвольные имена пользователей без контекста ссылки для защиты от ложных привязок.
 pub fn parse_profile_input(input: &str) -> Result<ProfileInput, ParseError> {
@@ -131,7 +124,7 @@ pub fn parse_profile_input(input: &str) -> Result<ProfileInput, ParseError> {
         return Err(ParseError::InvalidProfile(input.to_string()));
     }
 
-    // 1. Проверка на чистый SteamID64 (17 цифр, начинается на 7656119...)
+    // 1. Проверка на чистый SteamID64 (17 цифр, начинается на INDIVIDUAL_STEAM_ID_64_PREFIX)
     if trimmed.chars().all(|c| c.is_ascii_digit()) {
         if trimmed.len() == STEAM_ID_64_LEN && trimmed.starts_with(INDIVIDUAL_STEAM_ID_64_PREFIX) {
             if let Ok(id) = trimmed.parse::<u64>() {
@@ -146,30 +139,19 @@ pub fn parse_profile_input(input: &str) -> Result<ProfileInput, ParseError> {
         return Err(ParseError::PlainNicknameNotSupported(input.to_string()));
     }
 
-    // 3. Разбор как URL сообщества Steam
-    let url_str = if !trimmed.starts_with("http://") && !trimmed.starts_with("https://") {
-        format!("https://{}", trimmed)
-    } else {
-        trimmed.to_string()
-    };
-
-    let parsed_url =
-        Url::parse(&url_str).map_err(|_| ParseError::InvalidProfile(input.to_string()))?;
-
-    let host = parsed_url.host_str().unwrap_or_default();
-    if !host.ends_with("steamcommunity.com") {
+    // 3. Если в строке есть домен (точка), проверяем, что это именно steamcommunity.com
+    if trimmed.contains('.') && !trimmed.contains("steamcommunity.com") {
         return Err(ParseError::InvalidProfile(input.to_string()));
     }
 
-    let segments: Vec<&str> = parsed_url
-        .path_segments()
-        .map(|s| s.filter(|seg| !seg.is_empty()).collect())
-        .unwrap_or_default();
+    // 4. Отрезаем query-хвосты (?, #) и разбиваем по слэшам
+    let clean = trimmed.split(['?', '#']).next().unwrap_or(trimmed);
+    let segments: Vec<&str> = clean.split('/').filter(|s| !s.is_empty()).collect();
 
-    if segments.len() >= 2 {
-        match segments[0] {
-            "profiles" => {
-                let id_str = segments[1];
+    for window in segments.windows(2) {
+        match window[0] {
+            "profiles" | "SteamIDPage" => {
+                let id_str = window[1];
                 if id_str.len() == STEAM_ID_64_LEN && id_str.starts_with(INDIVIDUAL_STEAM_ID_64_PREFIX) {
                     if let Ok(id) = id_str.parse::<u64>() {
                         return Ok(ProfileInput::Resolved(SteamId64(id)));
@@ -178,7 +160,7 @@ pub fn parse_profile_input(input: &str) -> Result<ProfileInput, ParseError> {
                 return Err(ParseError::InvalidProfile(input.to_string()));
             }
             "id" => {
-                let vanity = segments[1].trim().trim_matches('/');
+                let vanity = window[1].trim();
                 if !vanity.is_empty() {
                     return Ok(ProfileInput::VanityUrl(vanity.to_string()));
                 }
@@ -213,6 +195,8 @@ mod tests {
                 parse_app_id("store.steampowered.com/app/1086940?snr=1_4_4_#details").unwrap(),
                 AppId(1086940)
             );
+            assert_eq!(parse_app_id("steam://store/730").unwrap(), AppId(730));
+            assert_eq!(parse_app_id("steam://run/730").unwrap(), AppId(730));
         }
 
         #[test]
@@ -256,6 +240,10 @@ mod tests {
             );
             assert_eq!(
                 parse_profile_input("steamcommunity.com/profiles/76561198012345678?tab=all").unwrap(),
+                ProfileInput::Resolved(SteamId64(76561198012345678))
+            );
+            assert_eq!(
+                parse_profile_input("steam://url/SteamIDPage/76561198012345678").unwrap(),
                 ProfileInput::Resolved(SteamId64(76561198012345678))
             );
         }
