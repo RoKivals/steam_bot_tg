@@ -186,96 +186,104 @@ pub fn parse_profile_input(input: &str) -> Result<ProfileInput, ParseError> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn test_parse_app_id_valid() {
-        assert_eq!(parse_app_id("730").unwrap(), AppId(730));
-        assert_eq!(parse_app_id("  1086940\n").unwrap(), AppId(1086940));
-        assert_eq!(
-            parse_app_id("https://store.steampowered.com/app/730/CounterStrike_2/").unwrap(),
-            AppId(730)
-        );
-        assert_eq!(
-            parse_app_id("http://store.steampowered.com/app/730").unwrap(),
-            AppId(730)
-        );
-        assert_eq!(
-            parse_app_id("store.steampowered.com/app/1086940?snr=1_4_4_#details").unwrap(),
-            AppId(1086940)
-        );
+    mod app_id_tests {
+        use super::*;
+
+        #[test]
+        fn test_valid_ids_and_urls() {
+            assert_eq!(parse_app_id("730").unwrap(), AppId(730));
+            assert_eq!(parse_app_id("  1086940\n").unwrap(), AppId(1086940));
+            assert_eq!(
+                parse_app_id("https://store.steampowered.com/app/730/CounterStrike_2/").unwrap(),
+                AppId(730)
+            );
+            assert_eq!(
+                parse_app_id("http://store.steampowered.com/app/730").unwrap(),
+                AppId(730)
+            );
+            assert_eq!(
+                parse_app_id("store.steampowered.com/app/1086940?snr=1_4_4_#details").unwrap(),
+                AppId(1086940)
+            );
+        }
+
+        #[test]
+        fn test_invalid_inputs_and_domains() {
+            assert!(matches!(parse_app_id(""), Err(ParseError::InvalidApp(_))));
+            assert!(matches!(parse_app_id("0"), Err(ParseError::InvalidApp(_))));
+            assert!(matches!(parse_app_id("-5"), Err(ParseError::InvalidApp(_))));
+            assert!(matches!(parse_app_id("abc"), Err(ParseError::InvalidApp(_))));
+            assert!(matches!(
+                parse_app_id("https://google.com/app/730"),
+                Err(ParseError::InvalidApp(_))
+            ));
+            assert!(matches!(
+                parse_app_id("https://store.steampowered.com/news/123"),
+                Err(ParseError::InvalidApp(_))
+            ));
+        }
     }
 
-    #[test]
-    fn test_parse_app_id_invalid() {
-        assert!(matches!(parse_app_id(""), Err(ParseError::InvalidApp(_))));
-        assert!(matches!(parse_app_id("0"), Err(ParseError::InvalidApp(_))));
-        assert!(matches!(parse_app_id("-5"), Err(ParseError::InvalidApp(_))));
-        assert!(matches!(parse_app_id("abc"), Err(ParseError::InvalidApp(_))));
-        assert!(matches!(
-            parse_app_id("https://google.com/app/730"),
-            Err(ParseError::InvalidApp(_))
-        ));
-        assert!(matches!(
-            parse_app_id("https://store.steampowered.com/news/123"),
-            Err(ParseError::InvalidApp(_))
-        ));
-    }
+    mod profile_tests {
+        use super::*;
 
-    #[test]
-    fn test_parse_profile_steam_id_64() {
-        let valid_id = "76561198012345678";
-        assert_eq!(
-            parse_profile_input(valid_id).unwrap(),
-            ProfileInput::Resolved(SteamId64(76561198012345678))
-        );
-        assert_eq!(
-            parse_profile_input("  76561198012345678  ").unwrap(),
-            ProfileInput::Resolved(SteamId64(76561198012345678))
-        );
-    }
+        #[test]
+        fn test_steam_id_64_raw() {
+            let valid_id = "76561198012345678";
+            assert_eq!(
+                parse_profile_input(valid_id).unwrap(),
+                ProfileInput::Resolved(SteamId64(76561198012345678))
+            );
+            assert_eq!(
+                parse_profile_input("  76561198012345678  ").unwrap(),
+                ProfileInput::Resolved(SteamId64(76561198012345678))
+            );
+        }
 
-    #[test]
-    fn test_parse_profile_url_profiles() {
-        assert_eq!(
-            parse_profile_input("https://steamcommunity.com/profiles/76561198012345678/").unwrap(),
-            ProfileInput::Resolved(SteamId64(76561198012345678))
-        );
-        assert_eq!(
-            parse_profile_input("steamcommunity.com/profiles/76561198012345678?tab=all").unwrap(),
-            ProfileInput::Resolved(SteamId64(76561198012345678))
-        );
-    }
+        #[test]
+        fn test_profiles_url() {
+            assert_eq!(
+                parse_profile_input("https://steamcommunity.com/profiles/76561198012345678/").unwrap(),
+                ProfileInput::Resolved(SteamId64(76561198012345678))
+            );
+            assert_eq!(
+                parse_profile_input("steamcommunity.com/profiles/76561198012345678?tab=all").unwrap(),
+                ProfileInput::Resolved(SteamId64(76561198012345678))
+            );
+        }
 
-    #[test]
-    fn test_parse_profile_url_vanity() {
-        assert_eq!(
-            parse_profile_input("https://steamcommunity.com/id/gaben/").unwrap(),
-            ProfileInput::VanityUrl("gaben".to_string())
-        );
-        assert_eq!(
-            parse_profile_input("steamcommunity.com/id/my_custom_nickname/").unwrap(),
-            ProfileInput::VanityUrl("my_custom_nickname".to_string())
-        );
-    }
+        #[test]
+        fn test_vanity_url() {
+            assert_eq!(
+                parse_profile_input("https://steamcommunity.com/id/gaben/").unwrap(),
+                ProfileInput::VanityUrl("gaben".to_string())
+            );
+            assert_eq!(
+                parse_profile_input("steamcommunity.com/id/my_custom_nickname/").unwrap(),
+                ProfileInput::VanityUrl("my_custom_nickname".to_string())
+            );
+        }
 
-    #[test]
-    fn test_parse_profile_plain_nickname_rejected() {
-        assert_eq!(
-            parse_profile_input("gaben"),
-            Err(ParseError::PlainNicknameNotSupported("gaben".to_string()))
-        );
-        assert_eq!(
-            parse_profile_input("s1mple_king"),
-            Err(ParseError::PlainNicknameNotSupported("s1mple_king".to_string()))
-        );
-    }
+        #[test]
+        fn test_plain_nickname_rejected() {
+            assert_eq!(
+                parse_profile_input("gaben"),
+                Err(ParseError::PlainNicknameNotSupported("gaben".to_string()))
+            );
+            assert_eq!(
+                parse_profile_input("s1mple_king"),
+                Err(ParseError::PlainNicknameNotSupported("s1mple_king".to_string()))
+            );
+        }
 
-    #[test]
-    fn test_parse_profile_invalid() {
-        assert!(matches!(parse_profile_input(""), Err(ParseError::InvalidProfile(_))));
-        assert!(matches!(parse_profile_input("12345"), Err(ParseError::InvalidProfile(_))));
-        assert!(matches!(
-            parse_profile_input("https://vk.com/id12345"),
-            Err(ParseError::InvalidProfile(_))
-        ));
+        #[test]
+        fn test_invalid_urls() {
+            assert!(matches!(parse_profile_input(""), Err(ParseError::InvalidProfile(_))));
+            assert!(matches!(parse_profile_input("12345"), Err(ParseError::InvalidProfile(_))));
+            assert!(matches!(
+                parse_profile_input("https://vk.com/id12345"),
+                Err(ParseError::InvalidProfile(_))
+            ));
+        }
     }
 }
