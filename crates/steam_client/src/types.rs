@@ -1,0 +1,45 @@
+use std::fmt;
+
+/// Длина строки SteamID64 (всегда ровно 17 десятичных цифр).
+pub const STEAM_ID_64_LEN: usize = 17;
+
+/// Префикс 17-значного SteamID64 для индивидуальных аккаунтов публичного Steam.
+/// Образуется сложением битовых флагов: Universe=Public (1), AccountType=Individual (1), Instance=Desktop (1).
+/// Соответствует базовому числу 76561197960265728.
+pub const INDIVIDUAL_STEAM_ID_64_PREFIX: &str = "7656119";
+
+/// Числовой идентификатор игры в Steam (например, 730 для CS2).
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
+pub struct AppId(pub u32);
+
+impl fmt::Display for AppId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
+impl From<u32> for AppId {
+    fn from(id: u32) -> Self {
+        Self(id)
+    }
+}
+
+/// 17-значный уникальный идентификатор профиля Steam (SteamID64).
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
+pub struct SteamId64(pub u64);
+
+impl fmt::Display for SteamId64 {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
+impl From<u64> for SteamId64 {
+    fn from(id: u64) -> Self {
+        Self(id)
+    }
+}
