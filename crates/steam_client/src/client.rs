@@ -1,46 +1,8 @@
 use std::collections::HashMap;
 
-use crate::types::AppId;
-use serde::{Deserialize, Serialize};
-
-/// Публичные данные об игре, очищенные от кривизны Steam Store API.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct GameDetails {
-    pub app_id: AppId,
-    pub name: String,
-    pub is_free: bool,
-    pub header_image: String,
-    pub price: Option<GamePrice>,
-}
-
-/// Информация о цене игры в определенном регионе.
-/// Все цены выражены в минимальных единицах валюты (копейки, центы, тиыны) во избежание проблем с округлением f64.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct GamePrice {
-    pub currency: String,
-    pub initial_price: u32,
-    pub final_price: u32,
-    pub discount_percent: u32,
-}
-
-/// Ошибки при взаимодействии со Steam Store API.
-#[derive(Debug, thiserror::Error)]
-pub enum SteamError {
-    #[error("Сетевая ошибка при запросе к Steam: {0}")]
-    Network(#[from] reqwest::Error),
-
-    #[error("Ошибка сериализации/десериализации данных Steam: {0}")]
-    Serialization(#[from] serde_json::Error),
-
-    #[error("Превышен лимит запросов к Steam API (HTTP 429 Too Many Requests)")]
-    RateLimited,
-
-    #[error("Игра с AppId {0} не найдена в Steam Store")]
-    AppNotFound(AppId),
-
-    #[error("Некорректный ответ Steam API: {0}")]
-    InvalidResponse(String),
-}
+use crate::errors::SteamError;
+use crate::types::{AppId, GameDetails, GamePrice};
+use serde::Deserialize;
 
 // --- Внутренние DTO для разбора специфического формата JSON от Valve ---
 

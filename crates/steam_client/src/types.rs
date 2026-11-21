@@ -1,4 +1,5 @@
 use std::fmt;
+use serde::{Deserialize, Serialize};
 
 /// Длина строки SteamID64 (всегда ровно 17 десятичных цифр).
 pub const STEAM_ID_64_LEN: usize = 17;
@@ -43,3 +44,24 @@ impl From<u64> for SteamId64 {
         Self(id)
     }
 }
+
+/// Публичные данные об игре, очищенные от специфики Steam Store API.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GameDetails {
+    pub app_id: AppId,
+    pub name: String,
+    pub is_free: bool,
+    pub header_image: String,
+    pub price: Option<GamePrice>,
+}
+
+/// Информация о цене игры в определенном регионе.
+/// Все цены выражены в минимальных единицах валюты (копейки, центы, тиыны) во избежание проблем с округлением f64.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GamePrice {
+    pub currency: String,
+    pub initial_price: u32,
+    pub final_price: u32,
+    pub discount_percent: u32,
+}
+
