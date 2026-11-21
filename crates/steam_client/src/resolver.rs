@@ -1,6 +1,14 @@
 use std::fmt;
 use url::Url;
 
+/// Длина строки SteamID64 (всегда ровно 17 десятичных цифр).
+pub const STEAM_ID_64_LEN: usize = 17;
+
+/// Префикс 17-значного SteamID64 для индивидуальных аккаунтов публичного Steam.
+/// Образуется сложением битовых флагов: Universe=Public (1), AccountType=Individual (1), Instance=Desktop (1).
+/// Соответствует базовому числу 76561197960265728.
+pub const INDIVIDUAL_STEAM_ID_64_PREFIX: &str = "7656119";
+
 /// Числовой идентификатор игры в Steam (например, 730 для CS2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
 pub struct AppId(pub u32);
@@ -125,7 +133,7 @@ pub fn parse_profile_input(input: &str) -> Result<ProfileInput, ParseError> {
 
     // 1. Проверка на чистый SteamID64 (17 цифр, начинается на 7656119...)
     if trimmed.chars().all(|c| c.is_ascii_digit()) {
-        if trimmed.len() == 17 && trimmed.starts_with("7656119") {
+        if trimmed.len() == STEAM_ID_64_LEN && trimmed.starts_with(INDIVIDUAL_STEAM_ID_64_PREFIX) {
             if let Ok(id) = trimmed.parse::<u64>() {
                 return Ok(ProfileInput::Resolved(SteamId64(id)));
             }
@@ -162,7 +170,7 @@ pub fn parse_profile_input(input: &str) -> Result<ProfileInput, ParseError> {
         match segments[0] {
             "profiles" => {
                 let id_str = segments[1];
-                if id_str.len() == 17 && id_str.starts_with("7656119") {
+                if id_str.len() == STEAM_ID_64_LEN && id_str.starts_with(INDIVIDUAL_STEAM_ID_64_PREFIX) {
                     if let Ok(id) = id_str.parse::<u64>() {
                         return Ok(ProfileInput::Resolved(SteamId64(id)));
                     }
