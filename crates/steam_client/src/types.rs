@@ -65,3 +65,14 @@ pub struct GamePrice {
     pub discount_percent: u32,
 }
 
+/// Результат пакетного запроса цены для конкретной игры.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum AppPriceStatus {
+    /// Игра найдена и имеет цену в запрошенном регионе.
+    Priced(GamePrice),
+    /// Игра найдена (success=true), но цена отсутствует (бесплатная или недоступна в регионе).
+    NoPrice,
+    /// Игра не найдена в Steam Store (success=false).
+    NotFound,
+}
+
