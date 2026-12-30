@@ -2,6 +2,8 @@ use anyhow::{Context, bail};
 
 const DEFAULT_DATABASE_URL: &str = "sqlite://steam_bot.db?mode=rwc";
 const DEFAULT_REGION_CODE: &str = "KZ";
+const DEFAULT_PRICE_CHECK_INTERVAL_SECS: u64 = 900;
+const MIN_PRICE_CHECK_INTERVAL_SECS: u64 = 30;
 
 /// Конфигурация приложения, загружаемая из переменных окружения.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -10,6 +12,7 @@ pub struct Config {
     pub database_url: String,
     pub default_region: String,
     pub steam_api_key: Option<String>,
+    pub price_check_interval_secs: u64,
 }
 
 impl Config {
@@ -50,11 +53,33 @@ impl Config {
             .map(|v| v.trim().to_string())
             .filter(|v| !v.is_empty());
 
+        let price_check_interval_secs = match lookup("PRICE_CHECK_INTERVAL_SECS")
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+        {
+            Some(raw) => raw.parse::<u64>().with_context(|| {
+                format!(
+                    "Некорректный PRICE_CHECK_INTERVAL_SECS '{}': ожидается целое число секунд",
+                    raw
+                )
+            })?,
+            None => DEFAULT_PRICE_CHECK_INTERVAL_SECS,
+        };
+
+        if price_check_interval_secs < MIN_PRICE_CHECK_INTERVAL_SECS {
+            bail!(
+                "PRICE_CHECK_INTERVAL_SECS ({}) не может быть меньше {} секунд",
+                price_check_interval_secs,
+                MIN_PRICE_CHECK_INTERVAL_SECS
+            );
+        }
+
         Ok(Self {
             bot_token,
             database_url,
             default_region,
             steam_api_key,
+            price_check_interval_secs,
         })
     }
 }
@@ -82,6 +107,27 @@ mod tests {
         assert_eq!(cfg.database_url, DEFAULT_DATABASE_URL);
         assert_eq!(cfg.default_region, "KZ");
         assert_eq!(cfg.steam_api_key, None);
+        assert_eq!(
+            cfg.price_check_interval_secs,
+            DEFAULT_PRICE_CHECK_INTERVAL_SECS
+        );
+    }
+
+    #[test]
+    fn test_custom_price_check_interval_and_validation() {
+        let cfg = Config::from_lookup(lookup_from(&[
+            ("BOT_TOKEN", "123:abc"),
+            ("PRICE_CHECK_INTERVAL_SECS", "120"),
+        ]))
+        .unwrap();
+        assert_eq!(cfg.price_check_interval_secs, 120);
+
+        let err = Config::from_lookup(lookup_from(&[
+            ("BOT_TOKEN", "123:abc"),
+            ("PRICE_CHECK_INTERVAL_SECS", "10"),
+        ]))
+        .unwrap_err();
+        assert!(err.to_string().contains("PRICE_CHECK_INTERVAL_SECS"));
     }
 
     #[test]

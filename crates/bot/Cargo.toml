@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 steam_client = { workspace = true }
 tokio = { workspace = true }
+tokio-util = { workspace = true }
 teloxide = { workspace = true }
 sqlx = { workspace = true }
 tracing = { workspace = true }
