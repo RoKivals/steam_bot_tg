@@ -1,5 +1,5 @@
-use std::fmt;
 use serde::{Deserialize, Serialize};
+use std::fmt;
 
 /// Длина строки SteamID64 (всегда ровно 17 десятичных цифр).
 pub const STEAM_ID_64_LEN: usize = 17;
@@ -75,4 +75,3 @@ pub enum AppPriceStatus {
     /// Игра не найдена в Steam Store (success=false).
     NotFound,
 }
-

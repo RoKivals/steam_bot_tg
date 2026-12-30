@@ -141,7 +141,10 @@ impl DbRepository {
     }
 
     /// Возвращает список игр в вишлисте пользователя с ценами для его региона.
-    pub async fn get_user_wishlist(&self, tg_id: i64) -> Result<Vec<WishlistItemView>, sqlx::Error> {
+    pub async fn get_user_wishlist(
+        &self,
+        tg_id: i64,
+    ) -> Result<Vec<WishlistItemView>, sqlx::Error> {
         sqlx::query_as::<_, WishlistItemView>(
             r#"
             SELECT

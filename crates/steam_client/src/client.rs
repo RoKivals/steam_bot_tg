@@ -73,20 +73,26 @@ enum BatchAppDataDto {
 
 /// Парсит сырой JSON-ответ эндпоинта /api/appdetails для конкретного AppId.
 /// Вынесено в отдельную функцию для изолированного unit-тестирования без сетевых запросов.
-pub(crate) fn parse_app_details_json(json_str: &str, app_id: AppId) -> Result<GameDetails, SteamError> {
+pub(crate) fn parse_app_details_json(
+    json_str: &str,
+    app_id: AppId,
+) -> Result<GameDetails, SteamError> {
     let mut map: HashMap<String, AppDetailsContainerDto> = serde_json::from_str(json_str)?;
 
     let app_id_str = app_id.to_string();
-    let container = map
-        .remove(&app_id_str)
-        .ok_or_else(|| SteamError::InvalidResponse(format!("В ответе отсутствует ключ {}", app_id)))?;
+    let container = map.remove(&app_id_str).ok_or_else(|| {
+        SteamError::InvalidResponse(format!("В ответе отсутствует ключ {}", app_id))
+    })?;
 
     if !container.success {
         return Err(SteamError::AppNotFound(app_id));
     }
 
     let data = container.data.ok_or_else(|| {
-        SteamError::InvalidResponse(format!("Флаг success=true, но поле data отсутствует для {}", app_id))
+        SteamError::InvalidResponse(format!(
+            "Флаг success=true, но поле data отсутствует для {}",
+            app_id
+        ))
     })?;
 
     let price = data.price_overview.map(GamePrice::from);
@@ -210,7 +216,10 @@ impl SteamClient {
         Self::with_config(SteamClientConfig::without_rate_limit())
     }
 
-    async fn send_appdetails_request(&self, query: &[(&str, String)]) -> Result<String, SteamError> {
+    async fn send_appdetails_request(
+        &self,
+        query: &[(&str, String)],
+    ) -> Result<String, SteamError> {
         if let Some(limiter) = &self.rate_limiter {
             limiter.until_ready().await;
         }
@@ -229,7 +238,10 @@ impl SteamClient {
 
         if !status.is_success() {
             let raw_body = response.text().await.unwrap_or_default();
-            let preview: String = raw_body.chars().take(MAX_ERROR_BODY_PREVIEW_CHARS).collect();
+            let preview: String = raw_body
+                .chars()
+                .take(MAX_ERROR_BODY_PREVIEW_CHARS)
+                .collect();
             return Err(SteamError::HttpStatus {
                 status: status.as_u16(),
                 body: preview,
@@ -240,7 +252,11 @@ impl SteamClient {
     }
 
     /// Получает детали и цену игры по AppId и региону (ISO 3166-1 alpha-2, например "kz", "ru", "us").
-    pub async fn get_app_details(&self, app_id: AppId, region: &str) -> Result<GameDetails, SteamError> {
+    pub async fn get_app_details(
+        &self,
+        app_id: AppId,
+        region: &str,
+    ) -> Result<GameDetails, SteamError> {
         let query = [
             ("appids", app_id.to_string()),
             ("cc", region.to_lowercase()),
@@ -368,7 +384,10 @@ mod tests {
         }"#;
 
         let result = parse_app_details_json(json, AppId(99999999));
-        assert!(matches!(result, Err(SteamError::AppNotFound(AppId(99999999)))));
+        assert!(matches!(
+            result,
+            Err(SteamError::AppNotFound(AppId(99999999)))
+        ));
     }
 
     #[test]
@@ -440,7 +459,10 @@ mod tests {
         );
         assert_eq!(parsed.get(&AppId(730)), Some(&AppPriceStatus::NoPrice));
         assert_eq!(parsed.get(&AppId(12345)), Some(&AppPriceStatus::NoPrice));
-        assert_eq!(parsed.get(&AppId(99999999)), Some(&AppPriceStatus::NotFound));
+        assert_eq!(
+            parsed.get(&AppId(99999999)),
+            Some(&AppPriceStatus::NotFound)
+        );
     }
 
     #[tokio::test]
@@ -453,16 +475,20 @@ mod tests {
     #[test]
     fn test_steam_error_is_retryable() {
         assert!(SteamError::RateLimited.is_retryable());
-        assert!(SteamError::HttpStatus {
-            status: 503,
-            body: "Service Unavailable".to_string(),
-        }
-        .is_retryable());
-        assert!(!SteamError::HttpStatus {
-            status: 400,
-            body: "Bad Request".to_string(),
-        }
-        .is_retryable());
+        assert!(
+            SteamError::HttpStatus {
+                status: 503,
+                body: "Service Unavailable".to_string(),
+            }
+            .is_retryable()
+        );
+        assert!(
+            !SteamError::HttpStatus {
+                status: 400,
+                body: "Bad Request".to_string(),
+            }
+            .is_retryable()
+        );
         assert!(!SteamError::AppNotFound(AppId(730)).is_retryable());
     }
 
@@ -471,8 +497,14 @@ mod tests {
         let default_client = SteamClient::new();
         let cloned_client = default_client.clone();
 
-        let l1 = default_client.rate_limiter.as_ref().expect("rate limiter expected");
-        let l2 = cloned_client.rate_limiter.as_ref().expect("rate limiter expected");
+        let l1 = default_client
+            .rate_limiter
+            .as_ref()
+            .expect("rate limiter expected");
+        let l2 = cloned_client
+            .rate_limiter
+            .as_ref()
+            .expect("rate limiter expected");
         assert!(Arc::ptr_eq(l1, l2));
 
         // Первый запрос в burst-окне проходит без задержки

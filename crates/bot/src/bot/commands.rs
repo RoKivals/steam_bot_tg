@@ -1,7 +1,7 @@
 use steam_client::{AppId, SteamError, parse_app_id};
 use teloxide::prelude::*;
-use teloxide::types::{InputFile, LinkPreviewOptions, ParseMode};
-use teloxide::utils::command::BotCommands;
+use teloxide::types::{BotCommand, InputFile, LinkPreviewOptions, ParseMode};
+use teloxide::utils::command::{BotCommands, CommandDescription, CommandDescriptions, ParseError};
 use tracing::{error, warn};
 use url::Url;
 
@@ -10,19 +10,91 @@ use crate::bot::formatting::{
     build_wishlist_keyboard, escape_html, format_game_card, format_wishlist,
 };
 
-#[derive(BotCommands, Clone)]
-#[command(rename_rule = "lowercase", description = "Доступные команды:")]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
-    #[command(description = "запуск и краткая справка")]
     Start,
-    #[command(description = "список команд")]
     Help,
-    #[command(description = "добавить игру по AppId или ссылке Steam")]
     Add(String),
-    #[command(description = "показать отслеживаемые игры")]
     List,
-    #[command(description = "удалить игру по AppId или ссылке Steam")]
     Remove(String),
+}
+
+const COMMAND_DESCRIPTIONS: &[CommandDescription<'static>] = &[
+    CommandDescription {
+        prefix: "/",
+        command: "start",
+        aliases: &[],
+        description: "запуск и краткая справка",
+    },
+    CommandDescription {
+        prefix: "/",
+        command: "help",
+        aliases: &[],
+        description: "список команд",
+    },
+    CommandDescription {
+        prefix: "/",
+        command: "add",
+        aliases: &[],
+        description: "добавить игру по AppId или ссылке Steam",
+    },
+    CommandDescription {
+        prefix: "/",
+        command: "list",
+        aliases: &[],
+        description: "показать отслеживаемые игры",
+    },
+    CommandDescription {
+        prefix: "/",
+        command: "remove",
+        aliases: &[],
+        description: "удалить игру по AppId или ссылке Steam",
+    },
+];
+
+impl BotCommands for Command {
+    fn parse(s: &str, bot_username: &str) -> Result<Self, ParseError> {
+        let trimmed = s.trim();
+        if !trimmed.starts_with('/') {
+            return Err(ParseError::UnknownCommand(trimmed.to_string()));
+        }
+
+        let (head, rest) = match trimmed.find(char::is_whitespace) {
+            Some(idx) => (&trimmed[..idx], trimmed[idx..].trim()),
+            None => (trimmed, ""),
+        };
+
+        let without_slash = &head[1..];
+        let cmd_name = match without_slash.split_once('@') {
+            Some((cmd, target_bot)) => {
+                if !target_bot.eq_ignore_ascii_case(bot_username) {
+                    return Err(ParseError::WrongBotName(target_bot.to_string()));
+                }
+                cmd
+            }
+            None => without_slash,
+        };
+
+        match cmd_name.to_ascii_lowercase().as_str() {
+            "start" => Ok(Self::Start),
+            "help" => Ok(Self::Help),
+            "add" => Ok(Self::Add(rest.to_string())),
+            "list" => Ok(Self::List),
+            "remove" => Ok(Self::Remove(rest.to_string())),
+            _ => Err(ParseError::UnknownCommand(head.to_string())),
+        }
+    }
+
+    fn descriptions() -> CommandDescriptions<'static> {
+        CommandDescriptions::new(COMMAND_DESCRIPTIONS).global_description("Доступные команды:")
+    }
+
+    fn bot_commands() -> Vec<BotCommand> {
+        COMMAND_DESCRIPTIONS
+            .iter()
+            .map(|d| BotCommand::new(d.command, d.description))
+            .collect()
+    }
 }
 
 /// Извлекает `AppId` из прямого текстового сообщения (только ссылки Steam, без голых чисел и команд).
@@ -96,8 +168,11 @@ async fn add_game_flow(
         Ok(u) => u,
         Err(err) => {
             error!(error = %err, tg_id, "Ошибка чтения/создания пользователя в БД");
-            bot.send_message(chat_id, "⚠️ Внутренняя ошибка базы данных. Попробуй чуть позже.")
-                .await?;
+            bot.send_message(
+                chat_id,
+                "⚠️ Внутренняя ошибка базы данных. Попробуй чуть позже.",
+            )
+            .await?;
             return Ok(());
         }
     };
@@ -107,7 +182,10 @@ async fn add_game_flow(
         Err(SteamError::AppNotFound(id)) => {
             bot.send_message(
                 chat_id,
-                format!("❌ Игра с AppId <code>{}</code> не найдена в Steam Store.", id),
+                format!(
+                    "❌ Игра с AppId <code>{}</code> не найдена в Steam Store.",
+                    id
+                ),
             )
             .parse_mode(ParseMode::Html)
             .await?;
@@ -225,12 +303,9 @@ pub async fn handle_command(
             match parse_app_id(trimmed) {
                 Ok(app_id) => add_game_flow(&bot, msg.chat.id, tg_id, app_id, &state).await?,
                 Err(err) => {
-                    bot.send_message(
-                        msg.chat.id,
-                        format!("❌ {}", escape_html(&err.to_string())),
-                    )
-                    .parse_mode(ParseMode::Html)
-                    .await?;
+                    bot.send_message(msg.chat.id, format!("❌ {}", escape_html(&err.to_string())))
+                        .parse_mode(ParseMode::Html)
+                        .await?;
                 }
             }
         }
@@ -277,12 +352,9 @@ pub async fn handle_command(
             let app_id = match parse_app_id(trimmed) {
                 Ok(id) => id,
                 Err(err) => {
-                    bot.send_message(
-                        msg.chat.id,
-                        format!("❌ {}", escape_html(&err.to_string())),
-                    )
-                    .parse_mode(ParseMode::Html)
-                    .await?;
+                    bot.send_message(msg.chat.id, format!("❌ {}", escape_html(&err.to_string())))
+                        .parse_mode(ParseMode::Html)
+                        .await?;
                     return Ok(());
                 }
             };
@@ -317,11 +389,7 @@ pub async fn handle_command(
 }
 
 /// Обрабатывает обычные текстовые сообщения: распознаёт прямые ссылки на игры Steam.
-pub async fn handle_text_message(
-    bot: Bot,
-    msg: Message,
-    state: AppState,
-) -> ResponseResult<()> {
+pub async fn handle_text_message(bot: Bot, msg: Message, state: AppState) -> ResponseResult<()> {
     let Some(text) = msg.text() else {
         return Ok(());
     };
@@ -351,5 +419,37 @@ mod tests {
         assert_eq!(extract_bare_game_link("730"), None);
         assert_eq!(extract_bare_game_link("/add 730"), None);
         assert_eq!(extract_bare_game_link("привет бот"), None);
+    }
+
+    #[test]
+    fn test_command_parse_and_descriptions() {
+        assert_eq!(Command::parse("/start", "my_bot").unwrap(), Command::Start);
+        assert_eq!(
+            Command::parse("/start@MY_BOT", "my_bot").unwrap(),
+            Command::Start
+        );
+        assert!(matches!(
+            Command::parse("/start@other_bot", "my_bot"),
+            Err(ParseError::WrongBotName(_))
+        ));
+        assert_eq!(
+            Command::parse("/add 292030", "my_bot").unwrap(),
+            Command::Add("292030".to_string())
+        );
+        assert_eq!(
+            Command::parse("/add", "my_bot").unwrap(),
+            Command::Add(String::new())
+        );
+        assert_eq!(
+            Command::parse("/remove https://store.steampowered.com/app/730/", "my_bot").unwrap(),
+            Command::Remove("https://store.steampowered.com/app/730/".to_string())
+        );
+        assert!(matches!(
+            Command::parse("/unknown", "my_bot"),
+            Err(ParseError::UnknownCommand(_))
+        ));
+
+        assert_eq!(Command::bot_commands().len(), 5);
+        assert!(Command::descriptions().to_string().contains("/add"));
     }
 }

@@ -1,5 +1,5 @@
-use crate::types::{SteamId64, INDIVIDUAL_STEAM_ID_64_PREFIX, STEAM_ID_64_LEN};
 use super::ParseError;
+use crate::types::{INDIVIDUAL_STEAM_ID_64_PREFIX, STEAM_ID_64_LEN, SteamId64};
 
 /// Результат разбора входных данных профиля от пользователя.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -67,7 +67,10 @@ pub fn parse_profile_input(input: &str) -> Result<ProfileInput, ParseError> {
         .or_else(|| strip_prefix_ignore_ascii_case(clean, "http://"))
         .unwrap_or(clean);
 
-    let segments: Vec<&str> = without_scheme.split('/').filter(|s| !s.is_empty()).collect();
+    let segments: Vec<&str> = without_scheme
+        .split('/')
+        .filter(|s| !s.is_empty())
+        .collect();
     let Some((raw_host, path_segments)) = segments.split_first() else {
         return Err(ParseError::InvalidProfile(input.to_string()));
     };
@@ -174,14 +177,22 @@ mod tests {
         );
         assert_eq!(
             parse_profile_input("s1mple_king"),
-            Err(ParseError::PlainNicknameNotSupported("s1mple_king".to_string()))
+            Err(ParseError::PlainNicknameNotSupported(
+                "s1mple_king".to_string()
+            ))
         );
     }
 
     #[test]
     fn test_invalid_urls() {
-        assert!(matches!(parse_profile_input(""), Err(ParseError::InvalidProfile(_))));
-        assert!(matches!(parse_profile_input("12345"), Err(ParseError::InvalidProfile(_))));
+        assert!(matches!(
+            parse_profile_input(""),
+            Err(ParseError::InvalidProfile(_))
+        ));
+        assert!(matches!(
+            parse_profile_input("12345"),
+            Err(ParseError::InvalidProfile(_))
+        ));
         assert!(matches!(
             parse_profile_input("https://vk.com/id12345"),
             Err(ParseError::InvalidProfile(_))
