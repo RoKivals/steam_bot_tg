@@ -27,7 +27,7 @@ thiserror = "2.0"
 anyhow = "1.0"
 
 # Telegram Bot
-teloxide = { version = "0.17", default-features = false, features = ["macros", "ctrlc_handler", "rustls", "tracing"] }
+teloxide = { version = "0.17", default-features = false, features = ["ctrlc_handler", "rustls", "tracing"] }
 
 # Database
 sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls", "sqlite", "macros", "migrate"] }
