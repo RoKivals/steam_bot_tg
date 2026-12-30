@@ -32,11 +32,7 @@ impl CallbackAction {
 }
 
 /// Обрабатывает нажатия на inline-кнопки.
-pub async fn handle_callback(
-    bot: Bot,
-    q: CallbackQuery,
-    state: AppState,
-) -> ResponseResult<()> {
+pub async fn handle_callback(bot: Bot, q: CallbackQuery, state: AppState) -> ResponseResult<()> {
     let Some(data) = q.data.as_deref() else {
         bot.answer_callback_query(q.id).await?;
         return Ok(());
@@ -69,7 +65,9 @@ pub async fn handle_callback(
             } else {
                 "Игры уже нет в списке"
             };
-            bot.answer_callback_query(q.id.clone()).text(answer_text).await?;
+            bot.answer_callback_query(q.id.clone())
+                .text(answer_text)
+                .await?;
 
             if let Some(msg) = q.regular_message() {
                 let region = match state.db.ensure_user(tg_id, &state.default_region).await {

@@ -1,5 +1,5 @@
-use crate::types::AppId;
 use super::ParseError;
+use crate::types::AppId;
 
 /// Парсит ввод пользователя, определяя AppId игры.
 ///
@@ -49,7 +49,10 @@ pub fn parse_app_id(input: &str) -> Result<AppId, ParseError> {
         .or_else(|| strip_prefix_ignore_ascii_case(clean, "http://"))
         .unwrap_or(clean);
 
-    let segments: Vec<&str> = without_scheme.split('/').filter(|s| !s.is_empty()).collect();
+    let segments: Vec<&str> = without_scheme
+        .split('/')
+        .filter(|s| !s.is_empty())
+        .collect();
     let Some((raw_host, path_segments)) = segments.split_first() else {
         return Err(ParseError::InvalidApp(input.to_string()));
     };
@@ -116,7 +119,10 @@ mod tests {
         assert!(matches!(parse_app_id(""), Err(ParseError::InvalidApp(_))));
         assert!(matches!(parse_app_id("0"), Err(ParseError::InvalidApp(_))));
         assert!(matches!(parse_app_id("-5"), Err(ParseError::InvalidApp(_))));
-        assert!(matches!(parse_app_id("abc"), Err(ParseError::InvalidApp(_))));
+        assert!(matches!(
+            parse_app_id("abc"),
+            Err(ParseError::InvalidApp(_))
+        ));
         assert!(matches!(
             parse_app_id("https://google.com/app/730"),
             Err(ParseError::InvalidApp(_))

@@ -27,9 +27,7 @@ impl SteamError {
     pub fn is_retryable(&self) -> bool {
         match self {
             SteamError::RateLimited => true,
-            SteamError::HttpStatus { status, .. } => {
-                *status == 429 || (500..600).contains(status)
-            }
+            SteamError::HttpStatus { status, .. } => *status == 429 || (500..600).contains(status),
             SteamError::Network(err) => err.is_timeout() || err.is_connect(),
             _ => false,
         }

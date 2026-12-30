@@ -64,9 +64,7 @@ mod tests {
     use super::*;
     use std::collections::HashMap;
 
-    fn lookup_from<'a>(
-        pairs: &'a [(&'a str, &'a str)],
-    ) -> impl Fn(&str) -> Option<String> + 'a {
+    fn lookup_from<'a>(pairs: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<String> + 'a {
         let map: HashMap<&str, &str> = pairs.iter().copied().collect();
         move |key| map.get(key).map(|v| (*v).to_string())
     }

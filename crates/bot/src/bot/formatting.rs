@@ -74,13 +74,14 @@ pub fn format_game_card(details: &GameDetails, region: &str, status_line: &str) 
                 price.discount_percent
             )
         } else {
-            format!("💰 <b>Цена ({}):</b> <b>{}</b>", escape_html(region), final_str)
+            format!(
+                "💰 <b>Цена ({}):</b> <b>{}</b>",
+                escape_html(region),
+                final_str
+            )
         }
     } else {
-        format!(
-            "💰 <b>Цена ({}):</b> не указана",
-            escape_html(region)
-        )
+        format!("💰 <b>Цена ({}):</b> не указана", escape_html(region))
     };
 
     format!(

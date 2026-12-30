@@ -96,8 +96,11 @@ async fn add_game_flow(
         Ok(u) => u,
         Err(err) => {
             error!(error = %err, tg_id, "Ошибка чтения/создания пользователя в БД");
-            bot.send_message(chat_id, "⚠️ Внутренняя ошибка базы данных. Попробуй чуть позже.")
-                .await?;
+            bot.send_message(
+                chat_id,
+                "⚠️ Внутренняя ошибка базы данных. Попробуй чуть позже.",
+            )
+            .await?;
             return Ok(());
         }
     };
@@ -107,7 +110,10 @@ async fn add_game_flow(
         Err(SteamError::AppNotFound(id)) => {
             bot.send_message(
                 chat_id,
-                format!("❌ Игра с AppId <code>{}</code> не найдена в Steam Store.", id),
+                format!(
+                    "❌ Игра с AppId <code>{}</code> не найдена в Steam Store.",
+                    id
+                ),
             )
             .parse_mode(ParseMode::Html)
             .await?;
@@ -225,12 +231,9 @@ pub async fn handle_command(
             match parse_app_id(trimmed) {
                 Ok(app_id) => add_game_flow(&bot, msg.chat.id, tg_id, app_id, &state).await?,
                 Err(err) => {
-                    bot.send_message(
-                        msg.chat.id,
-                        format!("❌ {}", escape_html(&err.to_string())),
-                    )
-                    .parse_mode(ParseMode::Html)
-                    .await?;
+                    bot.send_message(msg.chat.id, format!("❌ {}", escape_html(&err.to_string())))
+                        .parse_mode(ParseMode::Html)
+                        .await?;
                 }
             }
         }
@@ -277,12 +280,9 @@ pub async fn handle_command(
             let app_id = match parse_app_id(trimmed) {
                 Ok(id) => id,
                 Err(err) => {
-                    bot.send_message(
-                        msg.chat.id,
-                        format!("❌ {}", escape_html(&err.to_string())),
-                    )
-                    .parse_mode(ParseMode::Html)
-                    .await?;
+                    bot.send_message(msg.chat.id, format!("❌ {}", escape_html(&err.to_string())))
+                        .parse_mode(ParseMode::Html)
+                        .await?;
                     return Ok(());
                 }
             };
@@ -317,11 +317,7 @@ pub async fn handle_command(
 }
 
 /// Обрабатывает обычные текстовые сообщения: распознаёт прямые ссылки на игры Steam.
-pub async fn handle_text_message(
-    bot: Bot,
-    msg: Message,
-    state: AppState,
-) -> ResponseResult<()> {
+pub async fn handle_text_message(bot: Bot, msg: Message, state: AppState) -> ResponseResult<()> {
     let Some(text) = msg.text() else {
         return Ok(());
     };
