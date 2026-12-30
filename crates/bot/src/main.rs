@@ -1,17 +1,12 @@
-mod bot;
-mod config;
-mod db;
-
 use steam_client::SteamClient;
 use teloxide::prelude::*;
 use teloxide::utils::command::BotCommands;
 use tracing::{info, warn};
 use tracing_subscriber::EnvFilter;
 
-use bot::AppState;
-use bot::commands::Command;
-use config::Config;
-use db::DbRepository;
+use bot::bot::{self as tg_bot, AppState, commands::Command};
+use bot::config::Config;
+use bot::db::{self, DbRepository};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -25,6 +20,7 @@ async fn main() -> anyhow::Result<()> {
     let config = Config::from_env()?;
     info!(
         default_region = %config.default_region,
+        price_check_interval_secs = config.price_check_interval_secs,
         "Конфигурация загружена"
     );
 
@@ -44,7 +40,7 @@ async fn main() -> anyhow::Result<()> {
     }
 
     info!("Запуск Steam Bot TG...");
-    Dispatcher::builder(bot, bot::schema())
+    Dispatcher::builder(bot, tg_bot::schema())
         .dependencies(dptree::deps![state])
         .enable_ctrlc_handler()
         .build()

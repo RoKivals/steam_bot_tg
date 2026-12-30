@@ -7,7 +7,7 @@ use std::time::Duration;
 use sqlx::SqlitePool;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
 
-pub use models::WishlistItemView;
+pub use models::{GameRow, UserRow, WishlistItemView, WishlistSubscriber};
 pub use repository::DbRepository;
 
 /// Инициализирует пул соединений SQLite (WAL, foreign_keys, busy_timeout) и накатывает миграции.

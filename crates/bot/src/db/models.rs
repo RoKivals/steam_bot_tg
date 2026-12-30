@@ -1,5 +1,4 @@
 /// Запись пользователя из таблицы `users`.
-#[allow(dead_code)]
 #[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
 pub struct UserRow {
     pub tg_id: i64,
@@ -11,7 +10,6 @@ pub struct UserRow {
 }
 
 /// Запись игры из таблицы `games`.
-#[allow(dead_code)]
 #[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
 pub struct GameRow {
     pub app_id: i64,
@@ -35,4 +33,15 @@ pub struct WishlistItemView {
     pub final_price: Option<i64>,
     pub discount_percent: Option<i64>,
     pub currency: Option<String>,
+}
+
+/// Подписчик на игру в конкретном регионе (для расчёта триггеров уведомлений).
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct WishlistSubscriber {
+    pub tg_id: i64,
+    pub app_id: i64,
+    pub title: String,
+    pub header_image_url: String,
+    pub target_price: Option<i64>,
+    pub last_notified_discount: i64,
 }
